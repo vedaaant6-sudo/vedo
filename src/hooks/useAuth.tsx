@@ -38,7 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       await firebaseModule.signInWithGoogle();
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to sign in with Google';
+      const errorCode = (err as { code?: string })?.code || '';
+      const errorMessage = getGoogleErrorMessage(errorCode, err);
       setError(errorMessage);
       throw err;
     }
@@ -127,5 +128,26 @@ function getErrorMessage(errorCode: string): string {
       return 'Too many failed attempts. Please try again later.';
     default:
       return 'An error occurred. Please try again.';
+  }
+}
+
+function getGoogleErrorMessage(errorCode: string, err: unknown): string {
+  switch (errorCode) {
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in popup was closed. Please try again.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked. Please allow popups for this site.';
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in was cancelled. Please try again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google Sign-in. Please add it in Firebase Console under Authentication > Settings > Authorized domains.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-in is not enabled. Please enable it in Firebase Console.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method.';
+    case 'auth/network-request-failed':
+      return 'Network error. Please check your connection and try again.';
+    default:
+      return err instanceof Error ? err.message : 'Failed to sign in with Google. Please try again.';
   }
 }
