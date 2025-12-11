@@ -1,7 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, 
-  signInWithPopup, 
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -9,7 +11,6 @@ import {
   onAuthStateChanged,
   User
 } from 'firebase/auth';
-import { getAnalytics } from 'firebase/analytics';
 import { 
   getDatabase, 
   ref, 
@@ -38,18 +39,25 @@ const auth = getAuth(app);
 const database = getDatabase(app);
 const googleProvider = new GoogleAuthProvider();
 
-// Analytics (only in browser)
-let analytics: ReturnType<typeof getAnalytics> | null = null;
-if (typeof window !== 'undefined') {
+// Auth functions - use redirect for better reliability (avoids popup blockers)
+export const signInWithGoogle = async () => {
   try {
-    analytics = getAnalytics(app);
-  } catch (e) {
-    console.log('Analytics not available');
+    // Try popup first (works on desktop)
+    return await signInWithPopup(auth, googleProvider);
+  } catch (error: unknown) {
+    const errorCode = (error as { code?: string })?.code;
+    // If popup blocked or failed, fall back to redirect
+    if (errorCode === 'auth/popup-blocked' || 
+        errorCode === 'auth/popup-closed-by-user' ||
+        errorCode === 'auth/cancelled-popup-request') {
+      return signInWithRedirect(auth, googleProvider);
+    }
+    throw error;
   }
-}
+};
 
-// Auth functions
-export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
+// Check for redirect result on page load
+export const checkRedirectResult = () => getRedirectResult(auth);
 
 export const signInWithEmail = (email: string, password: string) => 
   signInWithEmailAndPassword(auth, email, password);

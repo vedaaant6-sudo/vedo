@@ -22,8 +22,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Dynamic import of Firebase module
-    import('@/lib/firebase').then((module) => {
+    import('@/lib/firebase').then(async (module) => {
       setFirebaseModule(module);
+      
+      // Check for redirect result (Google sign-in redirect flow)
+      try {
+        const result = await module.checkRedirectResult();
+        if (result?.user) {
+          setUser(result.user);
+        }
+      } catch (err) {
+        console.error('Redirect result error:', err);
+      }
+      
       const unsubscribe = module.onAuthChange((user) => {
         setUser(user);
         setLoading(false);

@@ -1,19 +1,21 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
-import { ParticleBackground } from '@/components/ParticleBackground';
-import { AssistantOrb } from '@/components/AssistantOrb';
-import { VoiceButton } from '@/components/VoiceButton';
-import { TranscriptDisplay } from '@/components/TranscriptDisplay';
-import { ReminderList } from '@/components/ReminderList';
-import { CommandHelp } from '@/components/CommandHelp';
 import { processCommand } from '@/lib/commandProcessor';
-import { Reminder, addReminder, deleteReminder, subscribeToReminders } from '@/lib/firebase';
+import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
 import { LogOut, Bell, HelpCircle, Mic, Power, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+
+// Lazy load heavy components
+const ParticleBackground = lazy(() => import('@/components/ParticleBackground').then(m => ({ default: m.ParticleBackground })));
+const AssistantOrb = lazy(() => import('@/components/AssistantOrb').then(m => ({ default: m.AssistantOrb })));
+const VoiceButton = lazy(() => import('@/components/VoiceButton').then(m => ({ default: m.VoiceButton })));
+const TranscriptDisplay = lazy(() => import('@/components/TranscriptDisplay').then(m => ({ default: m.TranscriptDisplay })));
+const ReminderList = lazy(() => import('@/components/ReminderList').then(m => ({ default: m.ReminderList })));
+const CommandHelp = lazy(() => import('@/components/CommandHelp').then(m => ({ default: m.CommandHelp })));
 
 type Tab = 'assistant' | 'reminders' | 'help';
 
@@ -139,6 +141,7 @@ export default function Index() {
       }
 
       if (result.type === 'reminder' && result.reminderData) {
+        const { addReminder } = await import('@/lib/firebase');
         await addReminder(user.uid, {
           ...result.reminderData,
           completed: false,
@@ -190,6 +193,7 @@ export default function Index() {
   const handleDeleteReminder = async (reminderId: string) => {
     if (!user) return;
     try {
+      const { deleteReminder } = await import('@/lib/firebase');
       await deleteReminder(user.uid, reminderId);
       toast.success('Reminder deleted');
     } catch (err) {
@@ -218,7 +222,9 @@ export default function Index() {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
-      <ParticleBackground />
+      <Suspense fallback={null}>
+        <ParticleBackground />
+      </Suspense>
       
       {/* Background orbs */}
       <div className="absolute top-1/3 left-1/4 w-[600px] h-[600px] bg-primary/10 rounded-full blur-3xl pointer-events-none" />
@@ -293,54 +299,56 @@ export default function Index() {
 
       {/* Main Content */}
       <main className="relative z-10 container max-w-4xl mx-auto px-4 pb-8">
-        {activeTab === 'assistant' && (
-          <div className="flex flex-col items-center gap-8">
-            <AssistantOrb 
-              isListening={isListening} 
-              isSpeaking={isSpeaking} 
-              isProcessing={isProcessing}
-            />
+        <Suspense fallback={<div className="flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>}>
+          {activeTab === 'assistant' && (
+            <div className="flex flex-col items-center gap-8">
+              <AssistantOrb 
+                isListening={isListening} 
+                isSpeaking={isSpeaking} 
+                isProcessing={isProcessing}
+              />
 
-            {!isSupported && (
-              <div className="glass-card p-4 text-center text-destructive">
-                Speech recognition is not supported in your browser. Please use Chrome or Edge.
-              </div>
-            )}
+              {!isSupported && (
+                <div className="glass-card p-4 text-center text-destructive">
+                  Speech recognition is not supported in your browser. Please use Chrome or Edge.
+                </div>
+              )}
 
-            <VoiceButton
-              isListening={isListening}
-              isSpeaking={isSpeaking}
-              onClick={handleVoiceButtonClick}
-              disabled={!isSupported}
-            />
+              <VoiceButton
+                isListening={isListening}
+                isSpeaking={isSpeaking}
+                onClick={handleVoiceButtonClick}
+                disabled={!isSupported}
+              />
 
-            <p className="text-muted-foreground text-sm">
-              {isListening ? 'Listening... Speak now' : 
-               isWakeWordActive ? 'Say "Hey Ruby" or tap to speak' : 
-               'Tap the microphone to speak'}
-            </p>
+              <p className="text-muted-foreground text-sm">
+                {isListening ? 'Listening... Speak now' : 
+                 isWakeWordActive ? 'Say "Hey Ruby" or tap to speak' : 
+                 'Tap the microphone to speak'}
+              </p>
 
-            <TranscriptDisplay 
-              transcript={transcript} 
-              response={response}
-              isListening={isListening}
-            />
-          </div>
-        )}
+              <TranscriptDisplay 
+                transcript={transcript} 
+                response={response}
+                isListening={isListening}
+              />
+            </div>
+          )}
 
-        {activeTab === 'reminders' && (
-          <div className="max-w-md mx-auto">
-            <h2 className="font-display text-xl text-center mb-6 gradient-text">Your Reminders</h2>
-            <ReminderList reminders={reminders} onDelete={handleDeleteReminder} />
-          </div>
-        )}
+          {activeTab === 'reminders' && (
+            <div className="max-w-md mx-auto">
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Your Reminders</h2>
+              <ReminderList reminders={reminders} onDelete={handleDeleteReminder} />
+            </div>
+          )}
 
-        {activeTab === 'help' && (
-          <div>
-            <h2 className="font-display text-xl text-center mb-6 gradient-text">Voice Commands</h2>
-            <CommandHelp />
-          </div>
-        )}
+          {activeTab === 'help' && (
+            <div>
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Voice Commands</h2>
+              <CommandHelp />
+            </div>
+          )}
+        </Suspense>
       </main>
     </div>
   );
