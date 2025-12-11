@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -11,10 +11,16 @@ import { ReminderList } from '@/components/ReminderList';
 import { CommandHelp } from '@/components/CommandHelp';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder, addReminder, deleteReminder, subscribeToReminders } from '@/lib/firebase';
+import { supabase } from '@/integrations/supabase/client';
 import { LogOut, Bell, HelpCircle, Mic, Power, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 type Tab = 'assistant' | 'reminders' | 'help';
+
+interface ConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 export default function Index() {
   const { user, loading, logOut } = useAuth();
@@ -40,6 +46,7 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<Tab>('assistant');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [isWakeWordActive, setIsWakeWordActive] = useState(false);
+  const conversationHistory = useRef<ConversationMessage[]>([]);
 
   // Auth redirect
   useEffect(() => {
@@ -74,6 +81,31 @@ export default function Index() {
     }
   }, [isWakeWordDetected]);
 
+  const askAI = async (message: string): Promise<string> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('ruby-ai', {
+        body: { 
+          message, 
+          conversationHistory: conversationHistory.current 
+        },
+      });
+
+      if (error) throw error;
+      
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      return data?.response || "I'm not sure how to respond to that.";
+    } catch (err) {
+      console.error('AI error:', err);
+      if (err instanceof Error && err.message.includes('rate limit')) {
+        return "I'm getting a lot of questions right now. Please try again in a moment.";
+      }
+      return "I'm having trouble thinking right now. Please try again.";
+    }
+  };
+
   const handleCommand = async (command: string) => {
     if (!command.trim() || !user) return;
 
@@ -81,8 +113,30 @@ export default function Index() {
     
     try {
       const result = processCommand(command);
-      setResponse(result.text);
-      speak(result.text);
+      
+      // Add user message to conversation history
+      conversationHistory.current.push({ role: 'user', content: command });
+
+      // If command requires AI, call the edge function
+      if (result.requiresAI) {
+        const aiResponse = await askAI(command);
+        setResponse(aiResponse);
+        speak(aiResponse);
+        
+        // Add AI response to conversation history
+        conversationHistory.current.push({ role: 'assistant', content: aiResponse });
+        
+        // Keep only last 20 messages
+        if (conversationHistory.current.length > 20) {
+          conversationHistory.current = conversationHistory.current.slice(-20);
+        }
+      } else {
+        setResponse(result.text);
+        speak(result.text);
+        
+        // Add response to conversation history
+        conversationHistory.current.push({ role: 'assistant', content: result.text });
+      }
 
       if (result.type === 'reminder' && result.reminderData) {
         await addReminder(user.uid, {
@@ -98,8 +152,9 @@ export default function Index() {
       }
     } catch (err) {
       console.error('Error processing command:', err);
-      setResponse("I'm sorry, I encountered an error. Please try again.");
-      speak("I'm sorry, I encountered an error. Please try again.");
+      const errorMsg = "I'm sorry, I encountered an error. Please try again.";
+      setResponse(errorMsg);
+      speak(errorMsg);
     } finally {
       setIsProcessing(false);
     }

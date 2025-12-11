@@ -1,5 +1,5 @@
 export interface CommandResult {
-  type: 'response' | 'reminder' | 'action';
+  type: 'response' | 'reminder' | 'action' | 'ai';
   text: string;
   action?: string;
   reminderData?: {
@@ -7,6 +7,7 @@ export interface CommandResult {
     time: string;
     date: string;
   };
+  requiresAI?: boolean;
 }
 
 export function processCommand(command: string): CommandResult {
@@ -45,35 +46,6 @@ export function processCommand(command: string): CommandResult {
     return { type: 'response', text: calcResult };
   }
 
-  // Weather (mock)
-  if (lowerCommand.includes('weather')) {
-    return { type: 'response', text: "I'd need to connect to a weather API to give you accurate information. For now, I suggest checking your local weather app!" };
-  }
-
-  // Jokes
-  if (lowerCommand.includes('tell me a joke') || lowerCommand.includes('joke')) {
-    const jokes = [
-      "Why don't scientists trust atoms? Because they make up everything!",
-      "Why did the scarecrow win an award? He was outstanding in his field!",
-      "What do you call a fake noodle? An impasta!",
-      "Why don't eggs tell jokes? They'd crack each other up!",
-      "I told my wife she was drawing her eyebrows too high. She looked surprised.",
-    ];
-    return { type: 'response', text: jokes[Math.floor(Math.random() * jokes.length)] };
-  }
-
-  // Fun facts
-  if (lowerCommand.includes('fun fact') || lowerCommand.includes('something interesting')) {
-    const facts = [
-      "Honey never spoils. Archaeologists have found 3000-year-old honey in Egyptian tombs that's still edible!",
-      "Octopuses have three hearts and blue blood.",
-      "A day on Venus is longer than a year on Venus.",
-      "Bananas are berries, but strawberries aren't!",
-      "The shortest war in history lasted 38 to 45 minutes between Britain and Zanzibar.",
-    ];
-    return { type: 'response', text: facts[Math.floor(Math.random() * facts.length)] };
-  }
-
   // Search
   if (lowerCommand.includes('search for') || lowerCommand.includes('look up') || lowerCommand.includes('google')) {
     const searchTerm = extractSearchTerm(lowerCommand);
@@ -86,8 +58,8 @@ export function processCommand(command: string): CommandResult {
     }
   }
 
-  // Greetings
-  if (lowerCommand.includes('hello') || lowerCommand.includes('hi') || lowerCommand.includes('hey')) {
+  // Greetings - still handle locally for quick response
+  if (lowerCommand === 'hello' || lowerCommand === 'hi' || lowerCommand === 'hey') {
     const greetings = [
       "Hello! How can I help you today?",
       "Hi there! What would you like me to do?",
@@ -96,25 +68,11 @@ export function processCommand(command: string): CommandResult {
     return { type: 'response', text: greetings[Math.floor(Math.random() * greetings.length)] };
   }
 
-  // Thank you
-  if (lowerCommand.includes('thank you') || lowerCommand.includes('thanks')) {
-    return { type: 'response', text: "You're welcome! Is there anything else I can help you with?" };
-  }
-
-  // How are you
-  if (lowerCommand.includes('how are you')) {
-    return { type: 'response', text: "I'm doing great, thank you for asking! I'm here and ready to help you." };
-  }
-
-  // Name
-  if (lowerCommand.includes('your name') || lowerCommand.includes('who are you')) {
-    return { type: 'response', text: "I'm Ruby, your AI voice assistant. I can help you set reminders, answer questions, and more!" };
-  }
-
-  // Default
+  // Everything else - use AI
   return {
-    type: 'response',
-    text: "I'm not sure how to help with that. Try asking me about the time, setting a reminder, or asking for a joke!",
+    type: 'ai',
+    text: '',
+    requiresAI: true,
   };
 }
 

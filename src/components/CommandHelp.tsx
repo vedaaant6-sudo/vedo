@@ -1,10 +1,17 @@
-import { MessageSquare, Bell, Clock, Search, Sun, Calculator } from 'lucide-react';
+import { MessageSquare, Bell, Clock, Search, Calculator, Sparkles, Brain, BookOpen } from 'lucide-react';
 
 const commands = [
   {
-    icon: MessageSquare,
-    title: "General Questions",
-    examples: ["What's the weather like?", "Tell me a joke", "What time is it?"],
+    icon: Sparkles,
+    title: "AI-Powered Answers",
+    examples: ["What's the capital of France?", "Explain quantum physics simply", "Who wrote Romeo and Juliet?"],
+    highlight: true,
+  },
+  {
+    icon: Brain,
+    title: "Smart Conversations",
+    examples: ["Tell me a joke", "Give me advice on productivity", "What should I cook for dinner?"],
+    highlight: true,
   },
   {
     icon: Bell,
@@ -18,7 +25,7 @@ const commands = [
   },
   {
     icon: Search,
-    title: "Search",
+    title: "Web Search",
     examples: ["Search for pizza recipes", "Look up Python tutorials"],
   },
   {
@@ -27,9 +34,10 @@ const commands = [
     examples: ["What's 25 times 4?", "Calculate 150 divided by 3"],
   },
   {
-    icon: Sun,
-    title: "Fun Commands",
-    examples: ["Tell me something interesting", "Give me a fun fact"],
+    icon: BookOpen,
+    title: "Knowledge & Learning",
+    examples: ["How does photosynthesis work?", "What are the planets?", "History of the internet"],
+    highlight: true,
   },
 ];
 
@@ -39,7 +47,11 @@ export function CommandHelp() {
       {commands.map((command, index) => (
         <div
           key={index}
-          className="glass-card p-4 hover:border-primary/40 transition-all duration-300 group"
+          className={`glass-card p-4 transition-all duration-300 group ${
+            command.highlight 
+              ? 'border-primary/40 bg-primary/5 hover:border-primary/60' 
+              : 'hover:border-primary/40'
+          }`}
         >
           <div className="flex items-center gap-3 mb-3">
             <div className="p-2 rounded-lg bg-primary/10 border border-primary/30 group-hover:bg-primary/20 transition-colors">
