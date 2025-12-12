@@ -350,6 +350,11 @@ export default function Index() {
           )}
         </Suspense>
       </main>
+
+      {/* Footer */}
+      <footer className="relative z-10 text-center py-4 text-muted-foreground text-sm">
+        (321,8219 by vedant varma)
+      </footer>
     </div>
   );
 }
