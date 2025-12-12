@@ -2,3 +2,6 @@ project_id = "ccgjggtmgkptfegmcqur"
 
 [functions.ruby-ai]
 verify_jwt = false
+
+[functions.make-call]
+verify_jwt = false

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -6,7 +6,7 @@ import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
-import { LogOut, Bell, HelpCircle, Mic, Power, Loader2 } from 'lucide-react';
+import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 
 // Lazy load heavy components
@@ -16,8 +16,15 @@ const VoiceButton = lazy(() => import('@/components/VoiceButton').then(m => ({ d
 const TranscriptDisplay = lazy(() => import('@/components/TranscriptDisplay').then(m => ({ default: m.TranscriptDisplay })));
 const ReminderList = lazy(() => import('@/components/ReminderList').then(m => ({ default: m.ReminderList })));
 const CommandHelp = lazy(() => import('@/components/CommandHelp').then(m => ({ default: m.CommandHelp })));
+const ContactsManager = lazy(() => import('@/components/ContactsManager').then(m => ({ default: m.ContactsManager })));
 
-type Tab = 'assistant' | 'reminders' | 'help';
+type Tab = 'assistant' | 'reminders' | 'contacts' | 'help';
+
+interface Contact {
+  id: string;
+  name: string;
+  phone_number: string;
+}
 
 interface ConversationMessage {
   role: 'user' | 'assistant';
@@ -47,6 +54,7 @@ export default function Index() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('assistant');
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [isWakeWordActive, setIsWakeWordActive] = useState(false);
   const conversationHistory = useRef<ConversationMessage[]>([]);
 
@@ -66,6 +74,26 @@ export default function Index() {
       });
     }
   }, [user]);
+
+  // Fetch contacts
+  const fetchContacts = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('*')
+        .order('name');
+      
+      if (error) throw error;
+      setContacts(data || []);
+    } catch (err) {
+      console.error('Error fetching contacts:', err);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchContacts();
+  }, [fetchContacts]);
 
   // Process voice command when transcript is final
   useEffect(() => {
@@ -152,6 +180,44 @@ export default function Index() {
 
       if (result.type === 'action' && result.action) {
         window.open(result.action, '_blank');
+      }
+
+      // Handle call command
+      if (result.type === 'call' && result.callData) {
+        const contactName = result.callData.contactName.toLowerCase();
+        const contact = contacts.find(c => 
+          c.name.toLowerCase() === contactName ||
+          c.name.toLowerCase().includes(contactName)
+        );
+
+        if (contact) {
+          setResponse(`Calling ${contact.name}...`);
+          speak(`Calling ${contact.name}`);
+          
+          try {
+            const { data, error } = await supabase.functions.invoke('make-call', {
+              body: { 
+                phoneNumber: contact.phone_number,
+                contactName: contact.name 
+              },
+            });
+
+            if (error) throw error;
+            if (data?.error) throw new Error(data.error);
+            
+            toast.success(`Call initiated to ${contact.name}`);
+          } catch (callErr) {
+            console.error('Call error:', callErr);
+            const errorMsg = `Sorry, I couldn't complete the call to ${contact.name}. Please try again.`;
+            setResponse(errorMsg);
+            speak(errorMsg);
+            toast.error('Call failed');
+          }
+        } else {
+          const notFoundMsg = `I don't have a contact named ${result.callData.contactName}. Please add them in the Contacts tab first.`;
+          setResponse(notFoundMsg);
+          speak(notFoundMsg);
+        }
       }
     } catch (err) {
       console.error('Error processing command:', err);
@@ -282,6 +348,7 @@ export default function Index() {
       <nav className="relative z-10 flex justify-center gap-2 px-4 mb-6">
         {[
           { id: 'assistant' as Tab, icon: Mic, label: 'Assistant' },
+          { id: 'contacts' as Tab, icon: Phone, label: 'Contacts' },
           { id: 'reminders' as Tab, icon: Bell, label: 'Reminders' },
           { id: 'help' as Tab, icon: HelpCircle, label: 'Commands' },
         ].map(({ id, icon: Icon, label }) => (
@@ -334,6 +401,17 @@ export default function Index() {
                 transcript={transcript} 
                 response={response}
                 isListening={isListening}
+              />
+            </div>
+          )}
+
+          {activeTab === 'contacts' && (
+            <div className="max-w-md mx-auto">
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Contacts</h2>
+              <ContactsManager 
+                contacts={contacts} 
+                onContactsChange={fetchContacts}
+                userId={user.uid}
               />
             </div>
           )}
