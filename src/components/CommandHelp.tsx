@@ -1,4 +1,4 @@
-import { MessageSquare, Bell, Clock, Search, Calculator, Sparkles, Brain, BookOpen } from 'lucide-react';
+import { MessageSquare, Bell, Clock, Search, Calculator, Sparkles, Brain, BookOpen, Phone } from 'lucide-react';
 
 const commands = [
   {
@@ -11,6 +11,12 @@ const commands = [
     icon: Brain,
     title: "Smart Conversations",
     examples: ["Tell me a joke", "Give me advice on productivity", "What should I cook for dinner?"],
+    highlight: true,
+  },
+  {
+    icon: Phone,
+    title: "Voice Calling",
+    examples: ["Call Gaurav", "Call mom", "Phone John"],
     highlight: true,
   },
   {
