@@ -1,11 +1,14 @@
 export interface CommandResult {
-  type: 'response' | 'reminder' | 'action' | 'ai';
+  type: 'response' | 'reminder' | 'action' | 'ai' | 'call';
   text: string;
   action?: string;
   reminderData?: {
     title: string;
     time: string;
     date: string;
+  };
+  callData?: {
+    contactName: string;
   };
   requiresAI?: boolean;
 }
@@ -54,6 +57,18 @@ export function processCommand(command: string): CommandResult {
         type: 'action',
         text: `Opening a search for "${searchTerm}"...`,
         action: `https://www.google.com/search?q=${encodeURIComponent(searchTerm)}`,
+      };
+    }
+  }
+
+  // Call command
+  if (lowerCommand.includes('call ')) {
+    const contactName = extractContactName(lowerCommand);
+    if (contactName) {
+      return {
+        type: 'call',
+        text: `Calling ${contactName}...`,
+        callData: { contactName },
       };
     }
   }
@@ -205,6 +220,25 @@ function extractSearchTerm(command: string): string | null {
     const match = command.match(pattern);
     if (match) {
       return match[1].trim();
+    }
+  }
+
+  return null;
+}
+
+function extractContactName(command: string): string | null {
+  const patterns = [
+    /call\s+(.+)/i,
+    /phone\s+(.+)/i,
+    /dial\s+(.+)/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = command.match(pattern);
+    if (match) {
+      const name = match[1].trim();
+      // Remove common filler words
+      return name.replace(/^(to|the|my)\s+/i, '').trim();
     }
   }
 
