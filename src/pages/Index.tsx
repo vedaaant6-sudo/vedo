@@ -232,13 +232,16 @@ export default function Index() {
 
       {/* Header */}
       <header className="relative z-10 flex items-center justify-between p-4 md:p-6">
-        <div className="flex items-center gap-3">
-          <h1 className="font-display text-2xl gradient-text glow-text">RUBY</h1>
-          {isWakeWordActive && (
-            <span className="px-2 py-1 text-xs bg-primary/20 text-primary rounded-full border border-primary/30">
-              Wake word active
-            </span>
-          )}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-3">
+            <h1 className="font-display text-2xl gradient-text glow-text">RUBY</h1>
+            {isWakeWordActive && (
+              <span className="px-2 py-1 text-xs bg-primary/20 text-primary rounded-full border border-primary/30">
+                Wake word active
+              </span>
+            )}
+          </div>
+          <p className="text-lg md:text-xl font-semibold text-foreground/80">(321,8219 by vedant varma)</p>
         </div>
         
         <div className="flex items-center gap-2">
@@ -350,11 +353,6 @@ export default function Index() {
           )}
         </Suspense>
       </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 text-center py-4 text-muted-foreground text-sm">
-        (321,8219 by vedant varma)
-      </footer>
     </div>
   );
 }
