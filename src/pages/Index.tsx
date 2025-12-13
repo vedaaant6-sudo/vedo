@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
+import { useDeviceContacts } from '@/hooks/useDeviceContacts';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
-import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone } from 'lucide-react';
+import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
 // Lazy load heavy components
@@ -16,15 +17,8 @@ const VoiceButton = lazy(() => import('@/components/VoiceButton').then(m => ({ d
 const TranscriptDisplay = lazy(() => import('@/components/TranscriptDisplay').then(m => ({ default: m.TranscriptDisplay })));
 const ReminderList = lazy(() => import('@/components/ReminderList').then(m => ({ default: m.ReminderList })));
 const CommandHelp = lazy(() => import('@/components/CommandHelp').then(m => ({ default: m.CommandHelp })));
-const ContactsManager = lazy(() => import('@/components/ContactsManager').then(m => ({ default: m.ContactsManager })));
 
-type Tab = 'assistant' | 'reminders' | 'contacts' | 'help';
-
-interface Contact {
-  id: string;
-  name: string;
-  phone_number: string;
-}
+type Tab = 'assistant' | 'reminders' | 'help';
 
 interface ConversationMessage {
   role: 'user' | 'assistant';
@@ -49,13 +43,22 @@ export default function Index() {
   } = useSpeechRecognition();
 
   const { speak, isSpeaking, stop: stopSpeaking } = useSpeechSynthesis();
+  const { 
+    contacts: deviceContacts, 
+    hasPermission: hasContactsPermission,
+    isNative,
+    requestPermission: requestContactsPermission,
+    fetchContacts: fetchDeviceContacts,
+    findContactByName,
+    checkPlatform,
+  } = useDeviceContacts();
 
   const [response, setResponse] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>('assistant');
   const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
   const [isWakeWordActive, setIsWakeWordActive] = useState(false);
+  const [contactsRequested, setContactsRequested] = useState(false);
   const conversationHistory = useRef<ConversationMessage[]>([]);
 
   // Auth redirect
@@ -64,6 +67,22 @@ export default function Index() {
       navigate('/auth');
     }
   }, [user, loading, navigate]);
+
+  // Check if running on native platform and request contacts permission
+  useEffect(() => {
+    const initContacts = async () => {
+      const native = checkPlatform();
+      if (native && !contactsRequested) {
+        setContactsRequested(true);
+        const granted = await requestContactsPermission();
+        if (granted) {
+          await fetchDeviceContacts();
+          toast.success('Contacts access granted!');
+        }
+      }
+    };
+    initContacts();
+  }, [checkPlatform, requestContactsPermission, fetchDeviceContacts, contactsRequested]);
 
   // Subscribe to reminders
   useEffect(() => {
@@ -74,26 +93,6 @@ export default function Index() {
       });
     }
   }, [user]);
-
-  // Fetch contacts
-  const fetchContacts = useCallback(async () => {
-    if (!user) return;
-    try {
-      const { data, error } = await supabase
-        .from('contacts')
-        .select('*')
-        .order('name');
-      
-      if (error) throw error;
-      setContacts(data || []);
-    } catch (err) {
-      console.error('Error fetching contacts:', err);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    fetchContacts();
-  }, [fetchContacts]);
 
   // Process voice command when transcript is final
   useEffect(() => {
@@ -184,20 +183,39 @@ export default function Index() {
 
       // Handle call command
       if (result.type === 'call' && result.callData) {
-        const contactName = result.callData.contactName.toLowerCase();
-        const contact = contacts.find(c => 
-          c.name.toLowerCase() === contactName ||
-          c.name.toLowerCase().includes(contactName)
-        );
+        const contactName = result.callData.contactName;
+        
+        // Check if running on native platform
+        if (!isNative) {
+          const webMsg = "To make calls, please install Ruby as a mobile app on your phone. This feature requires access to your device contacts.";
+          setResponse(webMsg);
+          speak(webMsg);
+          return;
+        }
 
-        if (contact) {
+        // Check contacts permission
+        if (!hasContactsPermission) {
+          const permissionGranted = await requestContactsPermission();
+          if (permissionGranted) {
+            await fetchDeviceContacts();
+          } else {
+            const noPermissionMsg = "I need permission to access your contacts to make calls. Please allow contacts access in your device settings.";
+            setResponse(noPermissionMsg);
+            speak(noPermissionMsg);
+            return;
+          }
+        }
+
+        const contact = findContactByName(contactName);
+
+        if (contact && contact.phoneNumber) {
           setResponse(`Calling ${contact.name}...`);
           speak(`Calling ${contact.name}`);
           
           try {
             const { data, error } = await supabase.functions.invoke('make-call', {
               body: { 
-                phoneNumber: contact.phone_number,
+                phoneNumber: contact.phoneNumber,
                 contactName: contact.name 
               },
             });
@@ -213,8 +231,12 @@ export default function Index() {
             speak(errorMsg);
             toast.error('Call failed');
           }
+        } else if (contact && !contact.phoneNumber) {
+          const noPhoneMsg = `I found ${contact.name} but they don't have a phone number saved.`;
+          setResponse(noPhoneMsg);
+          speak(noPhoneMsg);
         } else {
-          const notFoundMsg = `I don't have a contact named ${result.callData.contactName}. Please add them in the Contacts tab first.`;
+          const notFoundMsg = `I couldn't find ${contactName} in your phone contacts.`;
           setResponse(notFoundMsg);
           speak(notFoundMsg);
         }
@@ -348,7 +370,6 @@ export default function Index() {
       <nav className="relative z-10 flex justify-center gap-2 px-4 mb-6">
         {[
           { id: 'assistant' as Tab, icon: Mic, label: 'Assistant' },
-          { id: 'contacts' as Tab, icon: Phone, label: 'Contacts' },
           { id: 'reminders' as Tab, icon: Bell, label: 'Reminders' },
           { id: 'help' as Tab, icon: HelpCircle, label: 'Commands' },
         ].map(({ id, icon: Icon, label }) => (
@@ -384,6 +405,20 @@ export default function Index() {
                 </div>
               )}
 
+              {!isNative && (
+                <div className="glass-card p-4 text-center text-muted-foreground text-sm">
+                  <Users className="w-5 h-5 inline mr-2" />
+                  Install Ruby as a mobile app to access your phone contacts for voice calling.
+                </div>
+              )}
+
+              {isNative && hasContactsPermission && deviceContacts.length > 0 && (
+                <div className="glass-card p-2 px-4 text-center text-muted-foreground text-sm">
+                  <Phone className="w-4 h-4 inline mr-2" />
+                  {deviceContacts.length} contacts available
+                </div>
+              )}
+
               <VoiceButton
                 isListening={isListening}
                 isSpeaking={isSpeaking}
@@ -401,17 +436,6 @@ export default function Index() {
                 transcript={transcript} 
                 response={response}
                 isListening={isListening}
-              />
-            </div>
-          )}
-
-          {activeTab === 'contacts' && (
-            <div className="max-w-md mx-auto">
-              <h2 className="font-display text-xl text-center mb-6 gradient-text">Contacts</h2>
-              <ContactsManager 
-                contacts={contacts} 
-                onContactsChange={fetchContacts}
-                userId={user.uid}
               />
             </div>
           )}
