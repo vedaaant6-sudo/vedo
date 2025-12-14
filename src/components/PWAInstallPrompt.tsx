@@ -80,14 +80,14 @@ export const PWAInstallPrompt = () => {
           </div>
           
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground text-sm">Install Ruby</h3>
+            <h3 className="font-semibold text-foreground text-sm">Install app6</h3>
             {isIOS ? (
               <p className="text-xs text-muted-foreground mt-1">
                 Tap <span className="inline-flex items-center"><svg className="w-3 h-3 mx-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L12 14M12 2L8 6M12 2L16 6M4 14V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V14"/></svg></span> then "Add to Home Screen"
               </p>
             ) : (
               <p className="text-xs text-muted-foreground mt-1">
-                Add Ruby to your home screen for quick access
+                Add app6 to your home screen for quick access
               </p>
             )}
           </div>

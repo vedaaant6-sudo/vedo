@@ -17,10 +17,10 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "robots.txt"],
       manifest: {
-        name: "Ruby - AI Voice Assistant",
-        short_name: "Ruby",
+        name: "app6 - AI Voice Assistant",
+        short_name: "app6",
         description: "Your intelligent AI voice assistant. Set reminders, ask questions, and control your world with voice commands.",
-        theme_color: "#00d4ff",
+        theme_color: "#ef4444",
         background_color: "#0a0a0f",
         display: "standalone",
         orientation: "portrait",

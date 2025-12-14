@@ -29,10 +29,10 @@ export function AssistantOrb({ isListening, isSpeaking, isProcessing }: Assistan
       ctx.clearRect(0, 0, width, height);
       time += 0.02;
 
-      // Outer glow
+      // Outer glow - Red theme
       const glowGradient = ctx.createRadialGradient(centerX, centerY, 50, centerX, centerY, 150);
-      glowGradient.addColorStop(0, 'rgba(0, 212, 255, 0.3)');
-      glowGradient.addColorStop(0.5, 'rgba(124, 58, 237, 0.1)');
+      glowGradient.addColorStop(0, 'rgba(239, 68, 68, 0.3)');
+      glowGradient.addColorStop(0.5, 'rgba(185, 28, 28, 0.1)');
       glowGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
       
       ctx.beginPath();
@@ -49,17 +49,17 @@ export function AssistantOrb({ isListening, isSpeaking, isProcessing }: Assistan
         
         ctx.beginPath();
         ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(0, 212, 255, ${alpha * (isListening ? 0.8 : 0.3)})`;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${alpha * (isListening ? 0.8 : 0.3)})`;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
 
-      // Main orb
+      // Main orb - Red theme
       const orbRadius = 60 + (isListening ? Math.sin(time * 5) * 5 : Math.sin(time) * 2);
       const orbGradient = ctx.createRadialGradient(centerX - 20, centerY - 20, 0, centerX, centerY, orbRadius);
-      orbGradient.addColorStop(0, 'rgba(0, 212, 255, 0.9)');
-      orbGradient.addColorStop(0.5, 'rgba(124, 58, 237, 0.7)');
-      orbGradient.addColorStop(1, 'rgba(124, 58, 237, 0.3)');
+      orbGradient.addColorStop(0, 'rgba(239, 68, 68, 0.9)');
+      orbGradient.addColorStop(0.5, 'rgba(185, 28, 28, 0.7)');
+      orbGradient.addColorStop(1, 'rgba(127, 29, 29, 0.3)');
 
       ctx.beginPath();
       ctx.arc(centerX, centerY, orbRadius, 0, Math.PI * 2);
@@ -86,7 +86,7 @@ export function AssistantOrb({ isListening, isSpeaking, isProcessing }: Assistan
           
           ctx.beginPath();
           ctx.arc(centerX, centerY, waveRadius, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(124, 58, 237, ${waveAlpha})`;
+          ctx.strokeStyle = `rgba(185, 28, 28, ${waveAlpha})`;
           ctx.lineWidth = 3;
           ctx.stroke();
         }
@@ -104,7 +104,7 @@ export function AssistantOrb({ isListening, isSpeaking, isProcessing }: Assistan
           
           ctx.beginPath();
           ctx.arc(x, y, dotSize, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(0, 212, 255, 0.8)';
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.8)';
           ctx.fill();
         }
       }
