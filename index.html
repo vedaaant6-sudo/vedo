@@ -2,7 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    
+    <!-- PWA Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Ruby" />
+    <meta name="application-name" content="Ruby" />
+    <meta name="msapplication-TileColor" content="#00d4ff" />
+    <meta name="theme-color" content="#00d4ff" />
     
     <!-- Preconnect to critical origins for faster resource loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,6 +22,10 @@
     
     <!-- Preload critical fonts -->
     <link rel="preload" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" as="style" />
+    
+    <!-- PWA Icons -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/pwa-192x192.png" />
     
     <title>Ruby - AI Voice Assistant</title>
     <meta name="description" content="Ruby is your intelligent AI voice assistant. Set reminders, ask questions, and control your world with voice commands." />
@@ -27,8 +40,6 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@RubyAI" />
     <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
-    
-    <meta name="theme-color" content="#00d4ff" />
   </head>
 
   <body>
