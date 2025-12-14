@@ -322,7 +322,8 @@ export default function Index() {
       <header className="relative z-10 flex items-center justify-between p-4 md:p-6">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
-            <h1 className="font-display text-2xl gradient-text glow-text">RUBY</h1>
+            <img src="/pwa-192x192.png" alt="app6 logo" className="w-10 h-10 rounded-lg" />
+            <h1 className="font-display text-2xl gradient-text glow-text">APP6</h1>
             {isWakeWordActive && (
               <span className="px-2 py-1 text-xs bg-primary/20 text-primary rounded-full border border-primary/30">
                 Wake word active
@@ -408,7 +409,7 @@ export default function Index() {
               {!isNative && (
                 <div className="glass-card p-4 text-center text-muted-foreground text-sm">
                   <Users className="w-5 h-5 inline mr-2" />
-                  Install Ruby as a mobile app to access your phone contacts for voice calling.
+                  Install app6 as a mobile app to access your phone contacts for voice calling.
                 </div>
               )}
 
