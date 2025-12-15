@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -7,8 +7,32 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+// Store the deferred prompt globally so it can be accessed from header button
+let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
+
+export const triggerInstallPrompt = async (): Promise<boolean> => {
+  if (globalDeferredPrompt) {
+    await globalDeferredPrompt.prompt();
+    const { outcome } = await globalDeferredPrompt.userChoice;
+    globalDeferredPrompt = null;
+    return outcome === "accepted";
+  }
+  return false;
+};
+
+export const canInstallPWA = (): boolean => {
+  return globalDeferredPrompt !== null;
+};
+
+export const isIOSDevice = (): boolean => {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+};
+
+export const isStandaloneMode = (): boolean => {
+  return window.matchMedia("(display-mode: standalone)").matches;
+};
+
 export const PWAInstallPrompt = () => {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -25,8 +49,8 @@ export const PWAInstallPrompt = () => {
     // Listen for the beforeinstallprompt event (Chrome/Edge/Samsung)
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setShowPrompt(true);
+      globalDeferredPrompt = e as BeforeInstallPromptEvent;
+      // Don't auto-show, let user click header button
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
@@ -35,7 +59,7 @@ export const PWAInstallPrompt = () => {
     if (iOS && !standalone) {
       const dismissed = localStorage.getItem("pwa-ios-prompt-dismissed");
       if (!dismissed) {
-        setTimeout(() => setShowPrompt(true), 2000);
+        setTimeout(() => setShowPrompt(true), 3000);
       }
     }
 
@@ -45,13 +69,9 @@ export const PWAInstallPrompt = () => {
   }, []);
 
   const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === "accepted") {
-        setShowPrompt(false);
-      }
-      setDeferredPrompt(null);
+    const accepted = await triggerInstallPrompt();
+    if (accepted) {
+      setShowPrompt(false);
     }
   };
 
