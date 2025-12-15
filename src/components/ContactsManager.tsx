@@ -152,7 +152,7 @@ export function ContactsManager({ contacts, onContactsChange, userId }: Contacts
 
       <div className="glass-card p-4 bg-primary/5 border-primary/20">
         <p className="text-sm text-primary">
-          <strong>Voice Command:</strong> Say "Hey Ruby, call [name]" to call a contact
+          <strong>Voice Command:</strong> Say "Hey Rama, call [name]" to call a contact
         </p>
       </div>
     </div>
