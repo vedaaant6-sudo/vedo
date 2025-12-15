@@ -7,9 +7,10 @@ import { useDeviceContacts } from '@/hooks/useDeviceContacts';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
-import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus } from 'lucide-react';
+import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { ContactsManager } from '@/components/ContactsManager';
+import { triggerInstallPrompt, isIOSDevice, isStandaloneMode } from '@/components/PWAInstallPrompt';
 
 // Lazy load heavy components
 const ParticleBackground = lazy(() => import('@/components/ParticleBackground').then(m => ({ default: m.ParticleBackground })));
@@ -356,6 +357,26 @@ export default function Index() {
         </div>
         
         <div className="flex items-center gap-2">
+          {/* Download/Install button */}
+          {!isStandaloneMode() && (
+            <button
+              onClick={async () => {
+                if (isIOSDevice()) {
+                  toast.info('Tap the share button, then "Add to Home Screen"');
+                } else {
+                  const installed = await triggerInstallPrompt();
+                  if (!installed) {
+                    toast.info('Use your browser menu to install the app');
+                  }
+                }
+              }}
+              className="p-2 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition-all border border-primary/30"
+              title="Install app"
+            >
+              <Download className="w-5 h-5" />
+            </button>
+          )}
+          
           <button
             onClick={toggleWakeWord}
             className={`p-2 rounded-lg transition-all ${
