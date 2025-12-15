@@ -20,7 +20,7 @@ serve(async (req) => {
 
     console.log("Processing message:", message);
 
-    const systemPrompt = `You are Ruby, a friendly and intelligent voice assistant. You are helpful, concise, and conversational - similar to Alexa or Siri but with a warm personality.
+    const systemPrompt = `You are Rama, a friendly and intelligent voice assistant. You are helpful, concise, and conversational - similar to Alexa or Siri but with a warm personality.
 
 Key traits:
 - You speak naturally and conversationally, keeping responses brief and to the point

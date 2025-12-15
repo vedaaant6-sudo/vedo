@@ -78,7 +78,7 @@ export function processCommand(command: string): CommandResult {
     const greetings = [
       "Hello! How can I help you today?",
       "Hi there! What would you like me to do?",
-      "Hey! I'm Ruby, your voice assistant. What can I do for you?",
+      "Hey! I'm Rama, your voice assistant. What can I do for you?",
     ];
     return { type: 'response', text: greetings[Math.floor(Math.random() * greetings.length)] };
   }

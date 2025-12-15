@@ -27,10 +27,10 @@ serve(async (req) => {
 
     console.log(`Initiating call to ${contactName || phoneNumber}`);
 
-    // Create TwiML for the call - Ruby will speak when the call connects
+    // Create TwiML for the call - Rama will speak when the call connects
     const twiml = `
       <Response>
-        <Say voice="alice">Hello! This is Ruby, your voice assistant, calling on behalf of your user. Have a great conversation!</Say>
+        <Say voice="alice">Hello! This is Rama, your voice assistant, calling on behalf of your user. Have a great conversation!</Say>
         <Pause length="60"/>
       </Response>
     `;

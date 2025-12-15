@@ -43,7 +43,7 @@ export function useSpeechRecognition() {
   const recognitionRef = useRef<SpeechRecognitionInterface | null>(null);
   const wakeWordRecognitionRef = useRef<SpeechRecognitionInterface | null>(null);
 
-  const WAKE_WORDS = ['hey ruby', 'hi ruby', 'ok ruby', 'ruby'];
+  const WAKE_WORDS = ['hey rama', 'hi rama', 'ok rama', 'rama'];
 
   useEffect(() => {
     const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;

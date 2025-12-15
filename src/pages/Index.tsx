@@ -7,8 +7,9 @@ import { useDeviceContacts } from '@/hooks/useDeviceContacts';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
-import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users } from 'lucide-react';
+import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { ContactsManager } from '@/components/ContactsManager';
 
 // Lazy load heavy components
 const ParticleBackground = lazy(() => import('@/components/ParticleBackground').then(m => ({ default: m.ParticleBackground })));
@@ -18,7 +19,7 @@ const TranscriptDisplay = lazy(() => import('@/components/TranscriptDisplay').th
 const ReminderList = lazy(() => import('@/components/ReminderList').then(m => ({ default: m.ReminderList })));
 const CommandHelp = lazy(() => import('@/components/CommandHelp').then(m => ({ default: m.CommandHelp })));
 
-type Tab = 'assistant' | 'reminders' | 'help';
+type Tab = 'assistant' | 'reminders' | 'contacts' | 'help';
 
 interface ConversationMessage {
   role: 'user' | 'assistant';
@@ -59,6 +60,7 @@ export default function Index() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [isWakeWordActive, setIsWakeWordActive] = useState(false);
   const [contactsRequested, setContactsRequested] = useState(false);
+  const [appContacts, setAppContacts] = useState<{ id: string; name: string; phone_number: string }[]>([]);
   const conversationHistory = useRef<ConversationMessage[]>([]);
 
   // Auth redirect
@@ -92,6 +94,26 @@ export default function Index() {
         return () => unsubscribe();
       });
     }
+  }, [user]);
+
+  // Fetch app contacts
+  const fetchAppContacts = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('*')
+        .eq('user_id', user.uid)
+        .order('name');
+      if (error) throw error;
+      setAppContacts(data || []);
+    } catch (err) {
+      console.error('Error fetching contacts:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchAppContacts();
   }, [user]);
 
   // Process voice command when transcript is final
@@ -274,7 +296,7 @@ export default function Index() {
     } else {
       startWakeWordDetection();
       setIsWakeWordActive(true);
-      toast.success('Say "Hey Ruby" to wake me up!');
+      toast.success('Say "Hey Rama" to wake me up!');
     }
   };
 
@@ -368,10 +390,11 @@ export default function Index() {
       </header>
 
       {/* Tab Navigation */}
-      <nav className="relative z-10 flex justify-center gap-2 px-4 mb-6">
+      <nav className="relative z-10 flex justify-center gap-2 px-4 mb-6 flex-wrap">
         {[
           { id: 'assistant' as Tab, icon: Mic, label: 'Assistant' },
           { id: 'reminders' as Tab, icon: Bell, label: 'Reminders' },
+          { id: 'contacts' as Tab, icon: UserPlus, label: 'Contacts' },
           { id: 'help' as Tab, icon: HelpCircle, label: 'Commands' },
         ].map(({ id, icon: Icon, label }) => (
           <button
@@ -429,7 +452,7 @@ export default function Index() {
 
               <p className="text-muted-foreground text-sm">
                 {isListening ? 'Listening... Speak now' : 
-                 isWakeWordActive ? 'Say "Hey Ruby" or tap to speak' : 
+                 isWakeWordActive ? 'Say "Hey Rama" or tap to speak' : 
                  'Tap the microphone to speak'}
               </p>
 
@@ -445,6 +468,17 @@ export default function Index() {
             <div className="max-w-md mx-auto">
               <h2 className="font-display text-xl text-center mb-6 gradient-text">Your Reminders</h2>
               <ReminderList reminders={reminders} onDelete={handleDeleteReminder} />
+            </div>
+          )}
+
+          {activeTab === 'contacts' && user && (
+            <div className="max-w-md mx-auto">
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Manage Contacts</h2>
+              <ContactsManager 
+                contacts={appContacts} 
+                onContactsChange={fetchAppContacts} 
+                userId={user.uid} 
+              />
             </div>
           )}
 
