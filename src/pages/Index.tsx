@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { ContactsManager } from '@/components/ContactsManager';
+import { ContactsSyncPanel } from '@/components/ContactsSyncPanel';
 import { triggerInstallPrompt, isIOSDevice, isStandaloneMode } from '@/components/PWAInstallPrompt';
 
 // Lazy load heavy components
@@ -207,62 +208,60 @@ export default function Index() {
       // Handle call command
       if (result.type === 'call' && result.callData) {
         const contactName = result.callData.contactName;
-        
-        // Check if running on native platform
+
+        const findAppContactByName = (name: string) => {
+          const q = name.trim().toLowerCase();
+          return (
+            appContacts.find((c) => c.name.toLowerCase() === q) ||
+            appContacts.find((c) => c.name.toLowerCase().includes(q)) ||
+            appContacts.find((c) => q.includes(c.name.toLowerCase())) ||
+            null
+          );
+        };
+
+        const appContact = findAppContactByName(contactName);
+        if (appContact?.phone_number) {
+          setResponse(`Calling ${appContact.name}...`);
+          speak(`Calling ${appContact.name}`);
+          window.location.href = `tel:${appContact.phone_number}`;
+          return;
+        }
+
+        // If not native (PWA/web), we can still open the dialer if the contact exists in app contacts.
+        // If it doesn't exist, guide the user to add it.
         if (!isNative) {
-          const webMsg = "To make calls, please install Ruby as a mobile app on your phone. This feature requires access to your device contacts.";
+          const webMsg = `I couldn't find ${contactName} in your saved contacts. Please add it in the Contacts tab first.`;
           setResponse(webMsg);
           speak(webMsg);
           return;
         }
 
-        // Check contacts permission
+        // Native: try device contacts as a fallback
         if (!hasContactsPermission) {
           const permissionGranted = await requestContactsPermission();
           if (permissionGranted) {
             await fetchDeviceContacts();
           } else {
-            const noPermissionMsg = "I need permission to access your contacts to make calls. Please allow contacts access in your device settings.";
+            const noPermissionMsg =
+              'I need permission to access your contacts. Please allow contacts access in your device settings.';
             setResponse(noPermissionMsg);
             speak(noPermissionMsg);
             return;
           }
         }
 
-        const contact = findContactByName(contactName);
+        const deviceContact = findContactByName(contactName);
 
-        if (contact && contact.phoneNumber) {
-          setResponse(`Calling ${contact.name}...`);
-          speak(`Calling ${contact.name}`);
-          
-          try {
-            const { data, error } = await supabase.functions.invoke('make-call', {
-              body: { 
-                phoneNumber: contact.phoneNumber,
-                contactName: contact.name 
-              },
-            });
-
-            if (error) throw error;
-            if (data?.error) throw new Error(data.error);
-            
-            toast.success(`Call initiated to ${contact.name}`);
-          } catch (callErr) {
-            console.error('Call error:', callErr);
-            const errorMsg = `Sorry, I couldn't complete the call to ${contact.name}. Please try again.`;
-            setResponse(errorMsg);
-            speak(errorMsg);
-            toast.error('Call failed');
-          }
-        } else if (contact && !contact.phoneNumber) {
-          const noPhoneMsg = `I found ${contact.name} but they don't have a phone number saved.`;
-          setResponse(noPhoneMsg);
-          speak(noPhoneMsg);
-        } else {
-          const notFoundMsg = `I couldn't find ${contactName} in your phone contacts.`;
-          setResponse(notFoundMsg);
-          speak(notFoundMsg);
+        if (deviceContact?.phoneNumber) {
+          setResponse(`Calling ${deviceContact.name}...`);
+          speak(`Calling ${deviceContact.name}`);
+          window.location.href = `tel:${deviceContact.phoneNumber}`;
+          return;
         }
+
+        const notFoundMsg = `I couldn't find ${contactName} in your saved contacts.`;
+        setResponse(notFoundMsg);
+        speak(notFoundMsg);
       }
     } catch (err) {
       console.error('Error processing command:', err);
@@ -493,13 +492,28 @@ export default function Index() {
           )}
 
           {activeTab === 'contacts' && user && (
-            <div className="max-w-md mx-auto">
-              <h2 className="font-display text-xl text-center mb-6 gradient-text">Manage Contacts</h2>
-              <ContactsManager 
-                contacts={appContacts} 
-                onContactsChange={fetchAppContacts} 
-                userId={user.uid} 
+            <div className="max-w-md mx-auto space-y-6">
+              <h2 className="font-display text-xl text-center gradient-text">Contacts</h2>
+
+              <ContactsSyncPanel
+                isNative={isNative}
+                hasContactsPermission={hasContactsPermission}
+                requestContactsPermission={requestContactsPermission}
+                fetchDeviceContacts={fetchDeviceContacts}
+                deviceContacts={deviceContacts}
+                appContacts={appContacts}
+                userId={user.uid}
+                onAppContactsRefresh={fetchAppContacts}
               />
+
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3">App Contacts</h3>
+                <ContactsManager
+                  contacts={appContacts}
+                  onContactsChange={fetchAppContacts}
+                  userId={user.uid}
+                />
+              </div>
             </div>
           )}
 
