@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      call_history: {
+        Row: {
+          called_at: string
+          contact_name: string
+          id: string
+          phone_number: string
+          user_id: string
+        }
+        Insert: {
+          called_at?: string
+          contact_name: string
+          id?: string
+          phone_number: string
+          user_id: string
+        }
+        Update: {
+          called_at?: string
+          contact_name?: string
+          id?: string
+          phone_number?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       contacts: {
         Row: {
           created_at: string
