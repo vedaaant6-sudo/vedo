@@ -7,10 +7,13 @@ import { useDeviceContacts } from '@/hooks/useDeviceContacts';
 import { processCommand } from '@/lib/commandProcessor';
 import { Reminder } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
-import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus, Download } from 'lucide-react';
+import { LogOut, Bell, HelpCircle, Mic, Power, Loader2, Phone, Users, UserPlus, Download, History, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { ContactsManager } from '@/components/ContactsManager';
 import { ContactsSyncPanel } from '@/components/ContactsSyncPanel';
+import { ContactDuplicates } from '@/components/ContactDuplicates';
+import { CallHistory } from '@/components/CallHistory';
+import { AndroidBuildGuide } from '@/components/AndroidBuildGuide';
 import { triggerInstallPrompt, isIOSDevice, isStandaloneMode } from '@/components/PWAInstallPrompt';
 
 // Lazy load heavy components
@@ -21,7 +24,7 @@ const TranscriptDisplay = lazy(() => import('@/components/TranscriptDisplay').th
 const ReminderList = lazy(() => import('@/components/ReminderList').then(m => ({ default: m.ReminderList })));
 const CommandHelp = lazy(() => import('@/components/CommandHelp').then(m => ({ default: m.CommandHelp })));
 
-type Tab = 'assistant' | 'reminders' | 'contacts' | 'help';
+type Tab = 'assistant' | 'reminders' | 'contacts' | 'history' | 'build' | 'help';
 
 interface ConversationMessage {
   role: 'user' | 'assistant';
@@ -63,6 +66,7 @@ export default function Index() {
   const [isWakeWordActive, setIsWakeWordActive] = useState(false);
   const [contactsRequested, setContactsRequested] = useState(false);
   const [appContacts, setAppContacts] = useState<{ id: string; name: string; phone_number: string }[]>([]);
+  const [disambiguationChoices, setDisambiguationChoices] = useState<{ name: string; phone_number: string }[]>([]);
   const conversationHistory = useRef<ConversationMessage[]>([]);
 
   // Auth redirect
@@ -159,10 +163,57 @@ export default function Index() {
     }
   };
 
+  // Log call to backend
+  const logCall = async (contactName: string, phoneNumber: string) => {
+    if (!user) return;
+    try {
+      await supabase.from('call_history').insert({
+        user_id: user.uid,
+        contact_name: contactName,
+        phone_number: phoneNumber,
+      });
+    } catch (err) {
+      console.error('Failed to log call:', err);
+    }
+  };
+
+  // Find all matching contacts (partial match)
+  const findAllMatchingContacts = (name: string): { name: string; phone_number: string }[] => {
+    const q = name.trim().toLowerCase();
+    const matches: { name: string; phone_number: string }[] = [];
+    const seen = new Set<string>();
+
+    for (const c of appContacts) {
+      if (
+        c.name.toLowerCase() === q ||
+        c.name.toLowerCase().includes(q) ||
+        q.includes(c.name.toLowerCase())
+      ) {
+        const key = c.phone_number;
+        if (!seen.has(key)) {
+          seen.add(key);
+          matches.push({ name: c.name, phone_number: c.phone_number });
+        }
+      }
+    }
+
+    return matches;
+  };
+
+  // Handle disambiguation choice
+  const handleDisambiguationChoice = (choice: { name: string; phone_number: string }) => {
+    setDisambiguationChoices([]);
+    setResponse(`Calling ${choice.name}...`);
+    speak(`Calling ${choice.name}`);
+    logCall(choice.name, choice.phone_number);
+    window.location.href = `tel:${choice.phone_number}`;
+  };
+
   const handleCommand = async (command: string) => {
     if (!command.trim() || !user) return;
 
     setIsProcessing(true);
+    setDisambiguationChoices([]);
     
     try {
       const result = processCommand(command);
@@ -176,10 +227,8 @@ export default function Index() {
         setResponse(aiResponse);
         speak(aiResponse);
         
-        // Add AI response to conversation history
         conversationHistory.current.push({ role: 'assistant', content: aiResponse });
         
-        // Keep only last 20 messages
         if (conversationHistory.current.length > 20) {
           conversationHistory.current = conversationHistory.current.slice(-20);
         }
@@ -187,7 +236,6 @@ export default function Index() {
         setResponse(result.text);
         speak(result.text);
         
-        // Add response to conversation history
         conversationHistory.current.push({ role: 'assistant', content: result.text });
       }
 
@@ -205,30 +253,33 @@ export default function Index() {
         window.open(result.action, '_blank');
       }
 
-      // Handle call command
+      // Handle call command with disambiguation
       if (result.type === 'call' && result.callData) {
         const contactName = result.callData.contactName;
 
-        const findAppContactByName = (name: string) => {
-          const q = name.trim().toLowerCase();
-          return (
-            appContacts.find((c) => c.name.toLowerCase() === q) ||
-            appContacts.find((c) => c.name.toLowerCase().includes(q)) ||
-            appContacts.find((c) => q.includes(c.name.toLowerCase())) ||
-            null
-          );
-        };
+        // Find all matching contacts (partial match)
+        const matches = findAllMatchingContacts(contactName);
 
-        const appContact = findAppContactByName(contactName);
-        if (appContact?.phone_number) {
-          setResponse(`Calling ${appContact.name}...`);
-          speak(`Calling ${appContact.name}`);
-          window.location.href = `tel:${appContact.phone_number}`;
+        if (matches.length === 1) {
+          // Exact single match — call immediately
+          setResponse(`Calling ${matches[0].name}...`);
+          speak(`Calling ${matches[0].name}`);
+          logCall(matches[0].name, matches[0].phone_number);
+          window.location.href = `tel:${matches[0].phone_number}`;
           return;
         }
 
-        // If not native (PWA/web), we can still open the dialer if the contact exists in app contacts.
-        // If it doesn't exist, guide the user to add it.
+        if (matches.length > 1) {
+          // Multiple matches — show disambiguation
+          const names = matches.map((m) => m.name).join(', ');
+          const msg = `I found ${matches.length} contacts matching "${contactName}": ${names}. Please tap the one you want to call.`;
+          setResponse(msg);
+          speak(`I found ${matches.length} matches. Please choose one.`);
+          setDisambiguationChoices(matches);
+          return;
+        }
+
+        // No app contact match — try device contacts on native
         if (!isNative) {
           const webMsg = `I couldn't find ${contactName} in your saved contacts. Please add it in the Contacts tab first.`;
           setResponse(webMsg);
@@ -236,7 +287,6 @@ export default function Index() {
           return;
         }
 
-        // Native: try device contacts as a fallback
         if (!hasContactsPermission) {
           const permissionGranted = await requestContactsPermission();
           if (permissionGranted) {
@@ -255,6 +305,7 @@ export default function Index() {
         if (deviceContact?.phoneNumber) {
           setResponse(`Calling ${deviceContact.name}...`);
           speak(`Calling ${deviceContact.name}`);
+          logCall(deviceContact.name, deviceContact.phoneNumber);
           window.location.href = `tel:${deviceContact.phoneNumber}`;
           return;
         }
@@ -284,6 +335,7 @@ export default function Index() {
     } else {
       setResponse('');
       setTranscript('');
+      setDisambiguationChoices([]);
       startListening();
     }
   };
@@ -356,7 +408,6 @@ export default function Index() {
         </div>
         
         <div className="flex items-center gap-2">
-          {/* Download/Install button */}
           {!isStandaloneMode() && (
             <button
               onClick={async () => {
@@ -410,24 +461,26 @@ export default function Index() {
       </header>
 
       {/* Tab Navigation */}
-      <nav className="relative z-10 flex justify-center gap-2 px-4 mb-6 flex-wrap">
+      <nav className="relative z-10 flex justify-center gap-1.5 px-4 mb-6 flex-wrap">
         {[
           { id: 'assistant' as Tab, icon: Mic, label: 'Assistant' },
           { id: 'reminders' as Tab, icon: Bell, label: 'Reminders' },
           { id: 'contacts' as Tab, icon: UserPlus, label: 'Contacts' },
+          { id: 'history' as Tab, icon: History, label: 'Call Log' },
+          { id: 'build' as Tab, icon: Wrench, label: 'Build' },
           { id: 'help' as Tab, icon: HelpCircle, label: 'Commands' },
         ].map(({ id, icon: Icon, label }) => (
           <button
             key={id}
             onClick={() => setActiveTab(id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium text-sm transition-all ${
               activeTab === id
                 ? 'bg-primary text-primary-foreground shadow-glow'
                 : 'bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
             <Icon className="w-4 h-4" />
-            <span className="hidden md:inline">{label}</span>
+            <span className="hidden sm:inline">{label}</span>
           </button>
         ))}
       </nav>
@@ -481,6 +534,28 @@ export default function Index() {
                 response={response}
                 isListening={isListening}
               />
+
+              {/* Disambiguation UI */}
+              {disambiguationChoices.length > 0 && (
+                <div className="w-full max-w-md space-y-2">
+                  <p className="text-sm text-muted-foreground text-center">Choose a contact to call:</p>
+                  {disambiguationChoices.map((choice, i) => (
+                    <button
+                      key={i}
+                      onClick={() => handleDisambiguationChoice(choice)}
+                      className="w-full glass-card p-4 flex items-center gap-3 hover:bg-primary/10 transition-all"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
+                        <Phone className="w-4 h-4 text-primary" />
+                      </div>
+                      <div className="text-left min-w-0">
+                        <p className="font-medium truncate">{choice.name}</p>
+                        <p className="text-sm text-muted-foreground truncate">{choice.phone_number}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -506,6 +581,12 @@ export default function Index() {
                 onAppContactsRefresh={fetchAppContacts}
               />
 
+              {/* Duplicate detection */}
+              <div>
+                <h3 className="text-sm font-medium text-muted-foreground mb-3">Duplicate Detection</h3>
+                <ContactDuplicates contacts={appContacts} onRefresh={fetchAppContacts} />
+              </div>
+
               <div>
                 <h3 className="text-sm font-medium text-muted-foreground mb-3">App Contacts</h3>
                 <ContactsManager
@@ -514,6 +595,20 @@ export default function Index() {
                   userId={user.uid}
                 />
               </div>
+            </div>
+          )}
+
+          {activeTab === 'history' && user && (
+            <div className="max-w-md mx-auto">
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Call History</h2>
+              <CallHistory userId={user.uid} />
+            </div>
+          )}
+
+          {activeTab === 'build' && (
+            <div className="max-w-md mx-auto">
+              <h2 className="font-display text-xl text-center mb-6 gradient-text">Android Build Guide</h2>
+              <AndroidBuildGuide />
             </div>
           )}
 
